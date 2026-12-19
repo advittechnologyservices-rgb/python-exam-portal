@@ -140,27 +140,102 @@ def save():
     return jsonify({'ok':True})
 
 @app.route('/submit', methods=['POST'])
+
+def grade_submission_in_background(candidate_id, code):
+    code_score = 0
+    details = []
+
+    for i, q in enumerate(CODING):
+        source = code.get(str(i + 31), '')
+        score, feedback = grade_code(i, source)
+        code_score += score
+        details.append((i + 31, source, score, feedback))
+
+    con = db()
+
+    for no, source, score, feedback in details:
+        con.execute(
+            '''INSERT INTO submissions
+            (candidate_id, question_no, source, score, feedback)
+            VALUES (?, ?, ?, ?, ?)''',
+            (candidate_id, no, source, score, feedback)
+        )
+
+    row = con.execute(
+        'SELECT mcq_score FROM candidates WHERE id=?',
+        (candidate_id,)
+    ).fetchone()
+
+    mcq_score = row['mcq_score'] if row else 0
+    total = mcq_score + code_score
+
+    con.execute(
+        '''UPDATE candidates
+        SET code_score=?, total_score=?, submitted=?,
+        status='submitted'
+        WHERE id=?''',
+        (code_score, total, time.time(), candidate_id)
+    )
+
+    con.commit()
+    con.close()
+
+
+@app.route('/submit', methods=['POST'])
 def submit():
-    row=candidate_row()
-    if not row: return redirect(url_for('index'))
-    if row['status']=='submitted': return redirect(url_for('exam'))
-    payload=request.get_json(silent=True) or {}
-    mcq=payload.get('mcq',{}); code=payload.get('code',{})
-    if time.time()>row['deadline']+30: code={}
-    mcq_score=sum(2 for i,q in enumerate(MCQS) if str(mcq.get(str(i+1),''))==str(q[3]))
-    con=db(); con.execute('UPDATE candidates SET mcq_answers=?,code_answers=?,mcq_score=?,status="grading" WHERE id=?',(json.dumps(mcq),json.dumps(code),mcq_score,row['id'])); con.commit(); con.close()
-    code_score=0; details=[]
-    for i,q in enumerate(CODING):
-        source=code.get(str(i+31),'')
-        score,feedback=grade_code(i,source)
-        code_score+=score; details.append((i+31,source,score,feedback))
-    con=db()
-    for no,source,score,feedback in details:
-        con.execute('INSERT INTO submissions(candidate_id,question_no,source,score,feedback) VALUES(?,?,?,?,?)',(row['id'],no,source,score,feedback))
-    total=mcq_score+code_score
-    con.execute('UPDATE candidates SET code_score=?,total_score=?,submitted=?,status="submitted" WHERE id=?',(code_score,total,time.time(),row['id']))
-    con.commit(); con.close()
-    return redirect(url_for('exam'))
+    row = candidate_row()
+
+    if not row:
+        return jsonify({'ok': False, 'error': 'No active exam'}), 403
+
+    if row['status'] in ('grading', 'submitted'):
+        return jsonify({'ok': True, 'status': row['status']})
+
+    payload = request.get_json(silent=True) or {}
+    mcq = payload.get('mcq', {})
+    code = payload.get('code', {})
+
+    if time.time() > row['deadline'] + 30:
+        code = {}
+
+    mcq_score = sum(
+        2 for i, q in enumerate(MCQS)
+        if str(mcq.get(str(i + 1), '')) == str(q[3])
+    )
+
+    con = db()
+    con.execute(
+        '''UPDATE candidates
+        SET mcq_answers=?, code_answers=?,
+        mcq_score=?, status='grading'
+        WHERE id=? AND status='in_progress' ''',
+        (json.dumps(mcq), json.dumps(code), mcq_score, row['id'])
+    )
+    con.commit()
+    con.close()
+
+    worker = threading.Thread(
+        target=grade_submission_in_background,
+        args=(row['id'], code),
+        daemon=True
+    )
+    worker.start()
+
+    return jsonify({
+        'ok': True,
+        'status': 'grading'
+    }), 202
+
+
+@app.route('/submission-status')
+def submission_status():
+    row = candidate_row()
+
+    if not row:
+        return jsonify({'error': 'Candidate not found'}), 403
+
+    return jsonify({'status': row['status']})
+
 
 def grade_code(index, source):
     if not source or not source.strip(): return 0,'No code submitted.'
