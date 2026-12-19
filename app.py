@@ -186,84 +186,119 @@ def grade_code(index, source):
         return 0,'Grader service error: '+str(exc)[:250]
 
 def build_harness(index, tests):
-    # Hidden test harnesses execute on Judge0, isolated from the web application.
+    """Return server-side tests for one coding question (never sent to candidates)."""
     harnesses = {
         0: '''assert solve([10,20,30,30,40,40,50]) == 40
 assert solve([-5,-1,-3]) == -3
 assert solve([7,7,7]) is None
 assert solve([]) is None
+assert solve([0,-1]) == -1
+assert solve([5,4,3,2,1]) == 4
 print("OK")''',
         1: '''assert solve([1,[2,[3,4],5],[6,[7,8]]]) == [1,2,3,4,5,6,7,8]
 assert solve([]) == []
 assert solve([1,[2],3]) == [1,2,3]
+assert solve([[[[]]]]) == []
+assert solve([1, ["x", [True]], None]) == [1,"x",True,None]
 print("OK")''',
         2: '''assert solve("swiss") == "w"
 assert solve("aabb") is None
 assert solve("a b c") == "a"
 assert solve("  ") is None
+assert solve("aA") == "a"
+assert solve("a a b") == "b"
 print("OK")''',
         3: '''assert solve([1,2,4,6,8,9],10) == [3,5,7,10]
 assert solve([],4) == [1,2,3,4]
 assert solve([1,2,3],3) == []
+assert solve([1,2,3,4],4) == []
+assert solve([2,4],5) == [1,3,5]
 print("OK")''',
         4: '''logs=["INFO: Server started","ERROR: SSH connection failed","WARNING: High CPU usage","ERROR: Disk timeout","INFO: Test execution started","ERROR: SSH connection failed"]
 r=solve(logs)
 assert r["INFO"]==2 and r["WARNING"]==1 and r["ERROR"]==3
 assert r["unique_errors"]==["SSH connection failed","Disk timeout"]
 assert r["most_frequent_error"]=="SSH connection failed"
+r=solve(["INFO: up", "WARNING: hot"])
+assert r["INFO"]==1 and r["WARNING"]==1 and r["ERROR"]==0
+assert r["unique_errors"]==[] and r["most_frequent_error"] is None
 print("OK")''',
         5: '''a=[0,5,0,3,8,0,2]
 r=solve(a)
-assert r==[5,3,8,2,0,0,0]
+assert r==[5,3,8,2,0,0,0] and a==[5,3,8,2,0,0,0]
 assert solve([0,0])==[0,0]
 assert solve([1,2])==[1,2]
+assert solve([])==[]
+assert solve([0,-1,0,2])==[-1,2,0,0]
 print("OK")''',
         6: '''assert solve([1,2,3,2,4,5,1,6,3]) == [2,1,3]
 assert solve([1,1,1,2,2]) == [1,2]
 assert solve([1,2,3]) == []
+assert solve([]) == []
+assert solve([4,4,4,4]) == [4]
 print("OK")''',
         7: '''assert solve([100,4,200,1,3,2]) == 4
 assert solve([]) == 0
 assert solve([1,2,2,3]) == 3
 assert solve([-2,-1,0]) == 3
+assert solve([9,1,8,2,7,3]) == 3
+assert solve([5,5,5]) == 1
 print("OK")''',
         8: '''assert solve([1,2,3,4,5,6],2)==[5,6,1,2,3,4]
 assert solve([1,2],5)==[2,1]
 assert solve([],3)==[]
 assert solve([1,2,3],0)==[1,2,3]
+assert solve([1,2,3],3)==[1,2,3]
+assert solve([1,2,3],-1)==[2,3,1]
 print("OK")''',
         9: '''assert solve("Dormitory","Dirty room") is True
 assert solve("listen","silent") is True
 assert solve("hello","world") is False
+assert solve("A gentleman","Elegant man") is True
+assert solve("","") is True
 print("OK")''',
         10: '''assert solve("abcabcbb")==3
 assert solve("bbbbb")==1
 assert solve("pwwkew")==3
 assert solve("")==0
+assert solve("abcdef")==6
+assert solve("abba")==2
 print("OK")''',
         11: '''assert solve([1,3,5,7],[2,4,6,8])==[1,2,3,4,5,6,7,8]
 assert solve([],[1,2])==[1,2]
 assert solve([1,2],[])==[1,2]
+assert solve([1,2,2],[2,3])==[1,2,2,2,3]
+assert solve([],[])==[]
 print("OK")''',
         12: '''assert solve("python is easy and python is powerful")=="python"
 assert solve("Red blue red")=="red"
 assert solve("one two")=="one"
+assert solve("Hello, hello! WORLD.")=="hello"
+assert solve("!!! ...") is None
 print("OK")''',
         13: '''assert solve([1,[2,[3,4]],[5,6]])==[1,2,3,4,5,6]
 assert solve([])==[]
 assert solve([1,[2],3])==[1,2,3]
+assert solve([[[1]],[[2,[3]]]])==[1,2,3]
+assert solve([1,"x",[True]])==[1,"x",True]
 print("OK")''',
         14: '''assert solve([2,7,11,15,3,6],9)==[(2,7),(3,6)]
 assert solve([1,1,1,1],2)==[(1,1)]
 assert solve([1,2],10)==[]
+assert solve([0,0,0],0)==[(0,0)]
+assert solve([-1,1,2,-2],0)==[(-1,1),(-2,2)]
 print("OK")''',
         15: '''assert solve("{[()]}") is True
 assert solve("{[(])}") is False
 assert solve("abc") is True
 assert solve("(") is False
 assert solve("([{}])") is True
+assert solve("a{b[c(d)]}e") is True
+assert solve("]") is False
 print("OK")''',
         16: '''assert solve([1,2,3,4,4,6])=={"missing":5,"repeating":4}
+assert solve([1,1])=={"missing":2,"repeating":1}
+assert solve([2,2,3])=={"missing":1,"repeating":2}
 print("OK")''',
         17: '''calls={"n":0}
 @retry(3)
@@ -283,14 +318,24 @@ try:
 except RuntimeError:
  pass
 assert calls2["n"]==3
+calls3={"n":0}
+@retry(1)
+def succeeds():
+ calls3["n"]+=1
+ return "ok"
+assert succeeds()=="ok" and calls3["n"]==1
 print("OK")''',
         18: '''assert solve([-2,1,-3,4,-1,2,1,-5,4])==6
 assert solve([-5,-2,-8])==-2
 assert solve([3])==3
+assert solve([0,-1,0])==0
+assert solve([1,2,3])==6
 print("OK")''',
         19: '''logs=["server1:SUCCESS","server2:FAIL","server1:FAIL","server2:FAIL","server3:FAIL","server2:FAIL","server1:FAIL"]
 assert list(solve(logs).items())==[("server2",3),("server1",2)]
 assert solve(["srv:SUCCESS"])=={}
+assert list(solve(["a:FAIL","b:FAIL","a:FAIL","b:FAIL"]).items())==[("a",2),("b",2)]
+assert solve([])=={}
 print("OK")'''
     }
     return harnesses[index]
