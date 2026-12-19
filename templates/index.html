@@ -1,1 +1,46 @@
-{% extends 'base.html' %}{% block content %}<div class="exam-head"><div><div class="eyebrow">ADMINISTRATION</div><h1>Candidate results</h1><p class="muted">Review submissions and scores.</p></div><a class="secondary linkbtn" href="/admin/logout">Log out</a></div><section class="panel"><div class="table-wrap"><table><thead><tr><th>Candidate</th><th>Email</th><th>Status</th><th>MCQ / 60</th><th>Coding / 160</th><th>Total / 220</th><th>Details</th></tr></thead><tbody>{% for r in rows %}<tr><td>{{r['name']}}</td><td>{{r['email']}}</td><td>{{r['status']}}</td><td>{{r['mcq_score']}}</td><td>{{r['code_score']}}</td><td><b>{{r['total_score']}}</b></td><td><a href="/admin/candidate/{{r['id']}}">Open</a></td></tr>{% else %}<tr><td colspan="7">No candidates yet.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="panel narrow">
+    <div class="eyebrow">PYTHON TECHNICAL ASSESSMENT</div>
+    <h1>Candidate Registration</h1>
+    <p class="muted">
+        Welcome to the Advanced Python Examination.
+    </p>
+
+    <div class="notice">
+        Duration: 180 minutes | Total Questions: 50
+    </div>
+
+    <form method="POST" action="{{ url_for('register') }}">
+        <label for="name">Full Name</label>
+        <input
+            type="text"
+            id="name"
+            name="name"
+            placeholder="Enter your full name"
+            required
+            minlength="2"
+        >
+
+        <label for="email">Email Address</label>
+        <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="Enter your email address"
+            required
+        >
+
+        <button type="submit" class="primary">
+            Start Examination
+        </button>
+    </form>
+
+    <p class="small">
+        Please ensure you have a stable internet connection
+        before starting the examination.
+    </p>
+</section>
+{% endblock %}
