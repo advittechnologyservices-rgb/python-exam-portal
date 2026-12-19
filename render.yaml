@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: python-exam-portal
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: exam-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_PATH
+        value: /var/data/exam.db
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: JUDGE0_API_KEY
+        sync: false
+      - key: JUDGE0_URL
+        value: https://judge0-ce.p.rapidapi.com/submissions?base64_encoded=true&wait=true
