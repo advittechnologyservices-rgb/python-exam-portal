@@ -4,7 +4,7 @@ Flask application with candidate registration, a 180-minute exam, 30 MCQs, 20 co
 
 ## Important grading note
 
-MCQ scoring is fully automatic. Coding submissions are sent to an external Judge0 service; candidate code is not run inside the Flask/Render web process. Configure a Judge0-compatible API key and endpoint before opening the portal publicly. The starter project currently has a complete executable Judge0 test harness for coding question 31 and a function-contract smoke test for the remaining coding questions. Expand `build_harness()` in `app.py` with robust hidden tests for questions 32–50 before using coding scores for hiring, certification, or other high-stakes decisions. Until then, the coding score for those questions is only a smoke-test score, not a correctness score.
+MCQ scoring is fully automatic. Coding submissions are sent to an external Judge0 service; candidate code is not run inside the Flask/Render web process. Configure a Judge0-compatible API key and endpoint before opening the portal publicly. The project includes server-side hidden test harnesses for all 20 coding questions (31–50). Each coding answer is submitted to Judge0 for isolated execution against its question-specific tests. A question receives 8 marks only when its full hidden test harness passes; otherwise it receives 0. Test the grader configuration and representative submissions before opening the exam publicly. This all-or-nothing scoring is suitable for practice assessments; consider adding partial-credit test scoring and manual review before using results for hiring, certification, or other high-stakes decisions.
 
 ## Run locally
 
@@ -37,3 +37,5 @@ Open http://127.0.0.1:5000. Admin: http://127.0.0.1:5000/admin/login.
 - Add rate limiting, CSRF protection, email verification, data retention/deletion policy, and stronger admin access controls before a high-traffic public launch.
 - Do not remove Judge0 CPU/memory/time limits. Do not execute candidate code directly in the Flask process.
 - The sample grading harness for coding questions 32–50 must be completed before relying on those coding scores.
+
+
